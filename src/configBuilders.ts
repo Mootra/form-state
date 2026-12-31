@@ -4,6 +4,7 @@ import {
   type ObjectConfig,
   type ObjectFieldConfig,
   type ValueFieldConfig,
+  type ValueTransform,
 } from "src/config";
 import { type Fragment, type ObjectState } from "src/fields/objectField";
 import { type Rule, required } from "src/rules";
@@ -55,10 +56,15 @@ export type ObjectConfigBuilderFields<T> = {
     ? FragmentFieldConfigBuilder
     : T[P] extends Array<infer U> | null | undefined
       ? U extends Builtin
-        ? ValueFieldConfigBuilder<T[P]>
+        ? ValueBuilderFor<T[P]>
         : ListFieldConfigBuilder<U>
-      : ValueFieldConfigBuilder<T[P]> | ObjectConfigBuilder<T[P]>;
+      : ValueBuilderFor<T[P]> | ObjectConfigBuilder<T[P]>;
 };
+
+// Chains like f.value().req() have no contextual type until they're assigned to a field.
+// They work for every field, but attaching a transform requires a known value type.
+type ValueBuilderFor<V> =
+  ValueFieldConfigBuilder<V> | ValueFieldConfigBuilder<NonNullable<V>> | ValueFieldConfigBuilder<unknown>;
 
 export interface FragmentFieldConfigBuilder {
   build(): FragmentFieldConfig;
@@ -97,6 +103,12 @@ export class ValueFieldConfigBuilder<V> {
   /** Marks the field as read only. */
   readOnly(): this {
     this.config.readOnly = true;
+    return this;
+  }
+
+  /** Normalizes each non-empty edit, e.g. `f.value<string>().transform((code) => code.toUpperCase())`. */
+  transform(transform: unknown extends V ? never : ValueTransform<V>): this {
+    this.config.transform = transform;
     return this;
   }
 
