@@ -61,10 +61,9 @@ export type ObjectConfigBuilderFields<T> = {
       : ValueBuilderFor<T[P]> | ObjectConfigBuilder<T[P]>;
 };
 
-// Chains like f.value().req() have no contextual type until they're assigned to a field.
-// They work for every field, but attaching a transform requires a known value type.
-type ValueBuilderFor<V> =
-  ValueFieldConfigBuilder<V> | ValueFieldConfigBuilder<NonNullable<V>> | ValueFieldConfigBuilder<unknown>;
+// Check the resulting config, so a reusable builder only needs to preserve
+// the field's exact type if it actually has a transform.
+type ValueBuilderFor<V> = { build(): ValueFieldConfig<V> };
 
 export interface FragmentFieldConfigBuilder {
   build(): FragmentFieldConfig;
@@ -91,8 +90,8 @@ export class ObjectConfigBuilder<T> {
 }
 
 /** Provides a fluent DSL for building up a value's config. */
-export class ValueFieldConfigBuilder<V> {
-  private config: ValueFieldConfig<V> = { type: "value", rules: [] };
+export class ValueFieldConfigBuilder<V, F extends ValueTransform<NonNullable<V>> = never> {
+  private config: Omit<ValueFieldConfig<V>, "transform"> & { transform?: F } = { type: "value", rules: [] };
 
   /** Marks the field as required, keeping any rules that were already added. */
   req(): this {
@@ -107,9 +106,12 @@ export class ValueFieldConfigBuilder<V> {
   }
 
   /** Normalizes each non-empty edit, e.g. `f.value<string>().transform((code) => code.toUpperCase())`. */
-  transform(transform: unknown extends V ? never : ValueTransform<V>): this {
-    this.config.transform = transform;
-    return this;
+  transform(transform: unknown extends V ? never : ValueTransform<NonNullable<V>>) {
+    // Adding a transform narrows which fields can use this config. Keep any
+    // existing uses of the original builder (and its rules) unchanged.
+    const next = new ValueFieldConfigBuilder<V, ValueTransform<NonNullable<V>>>();
+    next.config = { ...this.config, rules: this.config.rules?.slice(), transform };
+    return next;
   }
 
   /** Marks the field as local only. */
@@ -130,7 +132,7 @@ export class ValueFieldConfigBuilder<V> {
     return this;
   }
 
-  build(): ValueFieldConfig<V> {
+  build() {
     return this.config;
   }
 }

@@ -134,7 +134,7 @@ export function newValueFieldState<T, K extends keyof T>(
   readOnly: boolean,
   strictOrder: boolean,
   maybeAutoSave: () => void,
-  transform?: ValueTransform<T[K]>,
+  transform?: ValueTransform<NonNullable<T[K]>>,
 ): FieldState<T[K] | null | undefined> {
   // Set below if we're wrapping a mobx observable, see `dispose`
   let disposeStoreReaction: (() => void) | undefined = undefined;
@@ -241,7 +241,7 @@ class ValueFieldState<T, K extends keyof T> {
   private readonly _key: K;
   private readonly _strictOrder: boolean;
   private readonly _requestAutoSave: () => void;
-  private readonly _transform?: ValueTransform<T[K]>;
+  private readonly _transform?: ValueTransform<NonNullable<T[K]>>;
 
   // Because we read/write the value directly back into parentInstance[key] (and the
   // original into parentCopy[key]), which are not proxies, we use atoms as our
@@ -270,7 +270,7 @@ class ValueFieldState<T, K extends keyof T> {
     readOnly: boolean,
     strictOrder: boolean,
     maybeAutoSave: () => void,
-    transform?: ValueTransform<T[K]>,
+    transform?: ValueTransform<NonNullable<T[K]>>,
   ) {
     this.key = key as string;
     this._readOnly = readOnly || false;
